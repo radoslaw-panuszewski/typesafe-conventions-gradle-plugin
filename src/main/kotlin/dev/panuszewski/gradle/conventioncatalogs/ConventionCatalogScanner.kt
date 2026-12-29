@@ -26,8 +26,11 @@ internal object ConventionCatalogScanner {
         rootDir.walk()
             .onEnter { dir ->
                 val isProjectDirPrefix = projectDirs?.any { projectDir -> projectDir.startsWith(dir) } ?: true
-                val isInsideSrc = dir.relativeTo(rootDir).path.split(File.separator).contains("src")
-                isProjectDirPrefix || isInsideSrc
+                isProjectDirPrefix || dir.isInsideSrc(rootDir)
             }
+            .filter { it.name.endsWith(".gradle.kts") && it.isFile && it.isInsideSrc(rootDir) }
             .toList()
+
+    private fun File.isInsideSrc(rootDir: File): Boolean =
+        relativeTo(rootDir).path.split(File.separator).contains("src")
 }

@@ -3,9 +3,28 @@ package dev.panuszewski.gradle
 import dev.panuszewski.gradle.conventioncatalogs.ConventionCatalogScanner
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
 class ConventionCatalogScannerSpec {
+
+    @Test
+    fun `should ignore project scripts when the checkout is under src`(@TempDir checkout: File) {
+        val rootDir = checkout.resolve("src/build-logic").apply { mkdirs() }
+        val subproject = rootDir.resolve("src-tools").apply { mkdirs() }
+        rootDir.resolve("build.gradle.kts").createNewFile()
+        rootDir.resolve("settings.gradle.kts").createNewFile()
+        subproject.resolve("build.gradle.kts").createNewFile()
+        val plugin = subproject.resolve("src/main/kotlin/convention.gradle.kts")
+        plugin.parentFile.mkdirs()
+        plugin.createNewFile()
+        plugin.resolveSibling("Helper.kt").createNewFile()
+        rootDir.resolve("unrelated/src").apply { mkdirs() }.resolve("other.gradle.kts").createNewFile()
+
+        val scanned = ConventionCatalogScanner.scanForConventionPlugins(rootDir, listOf(rootDir, subproject))
+
+        scanned shouldContainExactlyInAnyOrder listOf(plugin)
+    }
 
     @Test
     fun `should only scan src directories`() {
@@ -15,31 +34,16 @@ class ConventionCatalogScannerSpec {
 
         // when
         val scannedPaths = ConventionCatalogScanner.scanForConventionPlugins(rootDir, projectDirs)
-            .map { it.relativeTo(rootDir) }
-            .map { it.path }
+            .map { it.relativeTo(rootDir).invariantSeparatorsPath }
 
         // then
         scannedPaths shouldContainExactlyInAnyOrder listOf(
-            "",
-            "src",
             "src/foo.gradle.kts",
-            "src/main",
-            "src/main/kotlin",
             "src/main/kotlin/foo.gradle.kts",
-            "src/customSourceSet",
             "src/customSourceSet/foo.gradle.kts",
-            "subproject",
-            "subproject/src",
             "subproject/src/foo.gradle.kts",
-            "subproject/src/main",
-            "subproject/src/main/kotlin",
             "subproject/src/main/kotlin/foo.gradle.kts",
-            "subproject/src/customSourceSet",
             "subproject/src/customSourceSet/foo.gradle.kts",
-            "a",
-            "a/b",
-            "a/b/c",
-            "a/b/c/src",
             "a/b/c/src/foo.gradle.kts",
         )
     }
