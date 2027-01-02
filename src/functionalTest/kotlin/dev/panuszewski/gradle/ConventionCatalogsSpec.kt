@@ -292,6 +292,9 @@ class ConventionCatalogsSpec : GradleSpec() {
         installFixture(ConventionCatalogWithPluginInCustomLocation) {
             this.sourceDirectory = sourceDirectory
         }
+        includedBuild {
+            customProjectFile("src/main/kotlin/anotherConvention.gradle.kts") { "" }
+        }
 
         // when
         val result = runGradle()
